@@ -133,6 +133,15 @@
   .engine{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.6}
   .engine .evl{font-weight:700;font-size:15px}
   .engine .pos{color:var(--good)} .engine .neg{color:var(--bad)}
+  .evalbar{position:relative;height:18px;border-radius:6px;overflow:hidden;margin:9px 0 3px;
+    background:linear-gradient(#333a47,#242a33);border:1px solid var(--line)}
+  .evalbar .w{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#f6f7f9,#d7dae1);
+    transition:width .4s cubic-bezier(.3,.8,.4,1)}
+  .evalbar .mid{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;
+    background:rgba(122,162,247,.9);z-index:2}
+  .evalbar .tag{position:absolute;top:0;bottom:0;display:flex;align-items:center;
+    font-size:10px;font-weight:800;z-index:3;letter-spacing:.03em}
+  .evalbar .tag.wt{left:6px;color:#20242c} .evalbar .tag.bt{right:6px;color:#e6e8ec}
   .bar{height:6px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:6px 0}
   .bar > i{display:block;height:100%;background:var(--accent);transition:width .3s}
   .gmeta{font-size:11px;color:var(--muted)}
@@ -335,6 +344,7 @@ let selected=null, lastMove=null, lineMistake=false, busy=false, sidelineHit=fal
 let feedback={text:"",kind:""}, engineOut=null;
 let slideAnim=null, drag=null;            /* board animation + drag state */
 let boardLineId=null, lastFen=null;       /* so pieces only rebuild on a real position change */
+let moveStack=[];                         /* snapshots at each of your decision points, for Take back */
 function stripSan(s){ return s.replace(/[+#?!]+$/,""); }
 
 function startLine(l,group){
@@ -345,7 +355,7 @@ function startLine(l,group){
   currentChildren=l._tree; done=false;
   selected=null; lastMove=null; lineMistake=false; busy=false; sidelineHit=false;
   feedback={text:"",kind:""}; engineOut=null;
-  slideAnim=null; drag=null;
+  slideAnim=null; drag=null; moveStack=[];
   advanceOpponent();
   render();
 }
@@ -373,6 +383,9 @@ function finishLine(){
 }
 function attemptUserMove(from,to,viaDrag){
   if(busy||!userToMoveNow()) return;
+  /* capture the position BEFORE this move so Take back can return here */
+  var snap={fen:game.fen(),children:currentChildren,lastMove:lastMove,
+            sidelineHit:sidelineHit,lineMistake:lineMistake,stats:Object.assign({},stats)};
   var mv=game.move({from:from,to:to,promotion:"q"});
   if(!mv){ feedback={text:"That's not a legal move.",kind:"bad"}; selected=null; renderSquares(); renderSide(); return; }
   var match=currentChildren.find(function(c){ return stripSan(c.m)===stripSan(mv.san); });
@@ -382,6 +395,7 @@ function attemptUserMove(from,to,viaDrag){
     feedback={text:"Not the book move here \u2014 try again.",kind:"bad"};
     selected=null; renderSquares(); renderSide(); return;
   }
+  moveStack.push(snap);                     /* accepted move -> this decision point is undoable */
   lastMove={from:mv.from,to:mv.to};
   currentChildren=match.c||[];
   stats.correct++; stats.streak++; selected=null;
@@ -396,6 +410,18 @@ function attemptUserMove(from,to,viaDrag){
     if(!done) saveProgress();
     render();
   }, 240);
+}
+function takeBack(){
+  /* allow while a line is finished (busy=true, done=true), but not during the brief reply delay */
+  if(!moveStack.length || (busy && !done)) return;
+  var s=moveStack.pop();
+  game=new window.Chess(s.fen);
+  currentChildren=s.children; lastMove=s.lastMove;
+  sidelineHit=s.sidelineHit; lineMistake=s.lineMistake; stats=s.stats;
+  done=false; busy=false; selected=null; slideAnim=null; engineOut=null;
+  feedback={text:"Took back your move.",kind:"info"};
+  saveProgress();
+  render();
 }
 function showAnswer(){
   if(busy||!userToMoveNow()) return;
@@ -717,6 +743,21 @@ function evalText(r){
   var whiteCp=(r.sideToMove==="w")?r.cp:-r.cp;
   return (whiteCp>=0?"+":"")+(whiteCp/100).toFixed(2);
 }
+/* White's share of the "tug of war" bar, 0..100, from White's perspective
+   (same win-probability curve Lichess uses for its eval bar). */
+function winPct(r){
+  if(r.mate!=null){ return ((r.mate>0)===(r.sideToMove==="w")) ? 100 : 0; }
+  if(r.cp==null) return 50;
+  var whiteCp=(r.sideToMove==="w")?r.cp:-r.cp;
+  var p=100/(1+Math.exp(-0.00368208*whiteCp));
+  return Math.max(2,Math.min(98,p));
+}
+function evalBar(r){
+  var pct=winPct(r);
+  return '<div class="evalbar" title="White '+Math.round(pct)+'% \u2013 Black '+Math.round(100-pct)+'%">'+
+    '<span class="w" style="width:'+pct.toFixed(1)+'%"></span>'+
+    '<span class="mid"></span><span class="tag wt">W</span><span class="tag bt">B</span></div>';
+}
 
 /* ---------- Rendering ----------
    Three layers like chessground: a wood board background, a highlights/dests grid,
@@ -819,10 +860,10 @@ function renderSidePanel(){
   h+='<div class="feedback '+feedback.kind+'">'+(feedback.text||"&nbsp;")+'</div>';
   h+='<div class="btnrow">';
   if(done){ h+='<button class="primary" id="btnNext">Next \u2192</button>'; }
-  else {
-    h+='<button class="ghost btn-sm" id="btnHint">Show answer</button>';
-    h+='<button class="ghost btn-sm" id="btnRestart">Restart</button>';
-  }
+  else { h+='<button class="ghost btn-sm" id="btnHint">Show answer</button>'; }
+  var canUndo=moveStack.length>0 && (!busy||done);
+  h+='<button class="ghost btn-sm" id="btnUndo"'+(canUndo?"":" disabled")+'>\u21A9 Take back</button>';
+  h+='<button class="ghost btn-sm" id="btnRestart">\u21BA Restart</button>';
   h+='<button class="ghost btn-sm" id="btnEngine">\u2699 Engine</button>';
   h+='<button class="ghost btn-sm" id="btnHome">All lines</button>';
   h+='</div>';
@@ -871,6 +912,7 @@ function runEngineHere(){
     var pvSan=[]; if(r.pv){ var cc=new window.Chess(fen); for(var i=0;i<Math.min(r.pv.length,6);i++){ var m=cc.move({from:r.pv[i].slice(0,2),to:r.pv[i].slice(2,4),promotion:r.pv[i].length>4?r.pv[i][4]:undefined}); if(!m)break; pvSan.push(m.san); } }
     var et=evalText(r); var cls=(et[0]==="-")?"neg":"pos";
     engineOut='<div>Eval <span class="evl '+cls+'">'+et+'</span> &nbsp; best <b>'+best+'</b></div>'+
+      evalBar(r)+
       (pvSan.length?'<div style="color:var(--muted);margin-top:3px">'+pvSan.join(" ")+'</div>':'');
     render();
   }).catch(function(e){ engineOut='<span style="color:var(--bad)">'+e.message+'</span>'; render(); });
@@ -879,6 +921,7 @@ function bindSidePanel(){
   var app=document.getElementById("app"); var b;
   if(b=app.querySelector("#btnNext")) b.onclick=function(){ startLine(pickNextLine(null,drillGroup)); };
   if(b=app.querySelector("#btnHint")) b.onclick=showAnswer;
+  if(b=app.querySelector("#btnUndo")) b.onclick=takeBack;
   if(b=app.querySelector("#btnRestart")) b.onclick=function(){ startLine(line); };
   if(b=app.querySelector("#btnEngine")) b.onclick=runEngineHere;
   if(b=app.querySelector("#btnHome")) b.onclick=function(){ activeGroup=(drillGroup==="gaps"||drillGroup==="faced")?"games":drillGroup; line=null; render(); };
