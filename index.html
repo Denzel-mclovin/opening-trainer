@@ -29,27 +29,34 @@
   .boardcol{flex:0 0 auto}
   .sidecol{flex:1 1 300px;min-width:280px;display:flex;flex-direction:column;gap:14px}
 
-  .board{width:min(78vw,520px);aspect-ratio:1/1;display:grid;
-    grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
-    border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4);
-    border:1px solid var(--line);user-select:none;-webkit-user-select:none;touch-action:manipulation;}
-  .sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;}
-  .sq.light{background:var(--light)}
-  .sq.dark{background:var(--dark)}
-  .sq .pc{font-size:min(9vw,62px);line-height:1;pointer-events:none;transform:translateY(-2px);}
-  .pc.w{color:#fbfbfd;text-shadow:0 0 1px #000,0 1px 2px rgba(0,0,0,.5),0 0 2px #333;}
-  .pc.b{color:#1b1f27;text-shadow:0 0 1px #000,0 1px 1px rgba(255,255,255,.25);}
-  .sq.sel{box-shadow:inset 0 0 0 4px var(--sel)}
-  .sq.last{background:var(--last) !important}
-  .sq.last.dark{filter:brightness(.9)}
-  .sq.check{box-shadow:inset 0 0 0 4px var(--bad)}
-  .dot{position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(60,120,60,.5);pointer-events:none}
-  .dot.cap{width:86%;height:86%;background:transparent;border:5px solid rgba(60,120,60,.55);}
-  .coord{position:absolute;font-size:10px;font-weight:700;opacity:.65;pointer-events:none}
+  .board{position:relative;width:min(78vw,520px);aspect-ratio:1/1;
+    border-radius:6px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45);
+    background:#b58863 url(./board/wood4.jpg) center/cover;
+    user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;}
+  .squares,.pieces{position:absolute;inset:0}
+  .squares{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
+  .pieces{pointer-events:none}
+  .sq{position:relative}
+  .sq.sel::before{content:"";position:absolute;inset:0;background:rgba(246,211,107,.42)}
+  .sq.last::before{content:"";position:absolute;inset:0;background:rgba(184,194,74,.40)}
+  .sq.check::before{content:"";position:absolute;inset:0;
+    background:radial-gradient(circle,rgba(248,113,113,.92) 0%,rgba(248,113,113,.55) 42%,transparent 72%)}
+  .pc{position:absolute;width:12.5%;height:12.5%;background-size:contain;background-repeat:no-repeat;
+    background-position:center;pointer-events:none;z-index:2;will-change:transform;
+    filter:drop-shadow(0 2.5px 2px rgba(0,0,0,.4));
+    transition:transform .19s cubic-bezier(.19,.86,.35,1)}
+  .pc.dragging{z-index:30;transition:none;cursor:grabbing;
+    filter:drop-shadow(0 7px 7px rgba(0,0,0,.5))}
+  .dot{position:absolute;left:50%;top:50%;width:30%;height:30%;border-radius:50%;
+    transform:translate(-50%,-50%);background:rgba(20,28,18,.30);pointer-events:none;z-index:1}
+  .dot.cap{width:92%;height:92%;background:transparent;box-sizing:border-box;
+    border:6px solid rgba(20,28,18,.30)}
+  .coord{position:absolute;font-size:10px;font-weight:700;opacity:.92;pointer-events:none;z-index:1;
+    text-shadow:0 1px 1px rgba(0,0,0,.3)}
   .coord.file{right:3px;bottom:1px}
   .coord.rank{left:3px;top:1px}
-  .sq.light .coord{color:#5a6577}
-  .sq.dark .coord{color:#e9ecf2}
+  .coord.lightc{color:#8a6c4e}
+  .coord.darkc{color:#efe6d4}
 
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
   .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
@@ -130,7 +137,7 @@
   .bar > i{display:block;height:100%;background:var(--accent);transition:width .3s}
   .gmeta{font-size:11px;color:var(--muted)}
   .res-w{color:var(--good)} .res-l{color:var(--bad)} .res-d{color:var(--muted)}
-  @media(max-width:620px){.board{width:94vw}.sq .pc{font-size:11vw}}
+  @media(max-width:620px){.board{width:94vw}}
 </style>
 </head>
 <body>
@@ -326,6 +333,8 @@ function scheduleResult(lineId,clean){
 let game=null, line=null, currentChildren=[], done=false;
 let selected=null, lastMove=null, lineMistake=false, busy=false, sidelineHit=false;
 let feedback={text:"",kind:""}, engineOut=null;
+let slideAnim=null, drag=null;            /* board animation + drag state */
+let boardLineId=null, lastFen=null;       /* so pieces only rebuild on a real position change */
 function stripSan(s){ return s.replace(/[+#?!]+$/,""); }
 
 function startLine(l,group){
@@ -336,6 +345,7 @@ function startLine(l,group){
   currentChildren=l._tree; done=false;
   selected=null; lastMove=null; lineMistake=false; busy=false; sidelineHit=false;
   feedback={text:"",kind:""}; engineOut=null;
+  slideAnim=null; drag=null;
   advanceOpponent();
   render();
 }
@@ -348,6 +358,7 @@ function advanceOpponent(){
     var mv=game.move(node.m,{sloppy:true});
     if(!mv){ feedback={text:"Data error in line: "+node.m,kind:"bad"}; done=true; busy=true; return; }
     lastMove={from:mv.from,to:mv.to};
+    slideAnim={from:mv.from,to:mv.to};
     currentChildren=node.c||[];
   }
   if(!done && currentChildren.length===0) finishLine();
@@ -360,24 +371,31 @@ function finishLine(){
   if(sidelineHit && clean) txt+=" You handled an off-book sideline.";
   feedback={text:txt, kind: clean?"good":"info"};
 }
-function attemptUserMove(from,to){
+function attemptUserMove(from,to,viaDrag){
   if(busy||!userToMoveNow()) return;
   var mv=game.move({from:from,to:to,promotion:"q"});
-  if(!mv){ feedback={text:"That's not a legal move.",kind:"bad"}; selected=null; render(); return; }
+  if(!mv){ feedback={text:"That's not a legal move.",kind:"bad"}; selected=null; renderSquares(); renderSide(); return; }
   var match=currentChildren.find(function(c){ return stripSan(c.m)===stripSan(mv.san); });
   if(!match){
     game.undo(); lineMistake=true;
     stats.wrong++; stats.streak=0; saveProgress();
     feedback={text:"Not the book move here \u2014 try again.",kind:"bad"};
-    selected=null; render(); return;
+    selected=null; renderSquares(); renderSide(); return;
   }
   lastMove={from:mv.from,to:mv.to};
   currentChildren=match.c||[];
   stats.correct++; stats.streak++; selected=null;
   feedback={text:"Correct \u2713",kind:"good"};
-  advanceOpponent();
-  if(!done) saveProgress();
+  busy=true;                               /* lock input while the reply is coming */
+  /* A tapped piece slides to its square; a dragged one was already dropped there. */
+  if(!viaDrag) slideAnim={from:mv.from,to:mv.to};
   render();
+  setTimeout(function(){
+    busy=false;
+    advanceOpponent();                     /* plays the reply (sets its own slide) or finishes */
+    if(!done) saveProgress();
+    render();
+  }, 240);
 }
 function showAnswer(){
   if(busy||!userToMoveNow()) return;
@@ -389,17 +407,79 @@ function showAnswer(){
   render();
 }
 
-/* ---------- Board interaction ---------- */
-function onSquareClick(sq){
-  if(busy||!game||!userToMoveNow()) return;
+/* ---------- Board interaction (pointer: tap-tap AND drag, like Lichess) ---------- */
+function orient(){ return !!(line && line.side==="b"); }   /* flip board for Black */
+function filesRanks(flip){
+  var files=["a","b","c","d","e","f","g","h"], ranks=[8,7,6,5,4,3,2,1];
+  if(flip){ files=files.slice().reverse(); ranks=ranks.slice().reverse(); }
+  return {files:files,ranks:ranks};
+}
+function sqToColRow(sq,flip){
+  var fi="abcdefgh".indexOf(sq[0]), rn=parseInt(sq[1],10);
+  return flip ? {col:7-fi,row:rn-1} : {col:fi,row:8-rn};
+}
+function sqFromPoint(x,y){
+  var b=document.querySelector(".board"); if(!b) return null;
+  var r=b.getBoundingClientRect();
+  var cx=(x-r.left)/r.width*8, cy=(y-r.top)/r.height*8;
+  if(cx<0||cx>=8||cy<0||cy>=8) return null;
+  var fr=filesRanks(orient());
+  return fr.files[Math.floor(cx)]+fr.ranks[Math.floor(cy)];
+}
+function pieceElAt(sq){ var l=document.querySelector(".pieces"); return l?l.querySelector('.pc[data-sq="'+sq+'"]'):null; }
+function attachBoardPointer(){
+  var b=document.querySelector(".board"); if(!b) return;
+  b.addEventListener("pointerdown",onPointerDown);
+  b.addEventListener("pointermove",onPointerMove);
+  b.addEventListener("pointerup",onPointerUp);
+  b.addEventListener("pointercancel",onPointerUp);
+}
+function onPointerDown(e){
+  if(busy||!game||!line||!userToMoveNow()) return;
+  var sq=sqFromPoint(e.clientX,e.clientY); if(!sq) return;
+  e.preventDefault();
   var piece=game.get(sq);
   if(selected){
-    if(sq===selected){ selected=null; render(); return; }
-    if(piece && piece.color===line.side){ selected=sq; render(); return; }
-    attemptUserMove(selected,sq);
-    return;
+    if(piece && piece.color===line.side){        /* (re)grab one of your own pieces */
+      var reclick=(sq===selected);
+      selected=sq; renderSquares();
+      startDrag(sq,e,reclick); return;
+    }
+    attemptUserMove(selected,sq,false); return;    /* tap-tap move */
   }
-  if(piece && piece.color===line.side){ selected=sq; render(); }
+  if(piece && piece.color===line.side){
+    selected=sq; renderSquares();
+    startDrag(sq,e,false);
+  }
+}
+function startDrag(sq,e,reclick){
+  var el=pieceElAt(sq); if(!el) return;
+  drag={sq:sq,el:el,px:e.clientX,py:e.clientY,moved:false,pid:e.pointerId,reclick:reclick};
+  el.classList.add("dragging");
+  try{ document.querySelector(".board").setPointerCapture(e.pointerId); }catch(_){}
+  dragTo(e.clientX,e.clientY);
+}
+function dragTo(x,y){
+  if(!drag) return;
+  var b=document.querySelector(".board"); if(!b) return;
+  var r=b.getBoundingClientRect(), sz=r.width/8;
+  var cr=sqToColRow(drag.sq,orient());
+  var hx=(cr.col+0.5)*sz, hy=(cr.row+0.5)*sz;      /* home-square centre */
+  drag.el.style.transform="translate("+((x-r.left)-hx)+"px,"+((y-r.top)-hy)+"px)";
+}
+function onPointerMove(e){
+  if(!drag) return;
+  if(!drag.moved && Math.hypot(e.clientX-drag.px,e.clientY-drag.py)>5) drag.moved=true;
+  dragTo(e.clientX,e.clientY);
+}
+function onPointerUp(e){
+  if(!drag) return;
+  var d=drag; drag=null;
+  d.el.classList.remove("dragging"); d.el.style.transform="";
+  try{ document.querySelector(".board").releasePointerCapture(d.pid); }catch(_){}
+  var sq=sqFromPoint(e.clientX,e.clientY);
+  if(d.moved && sq && sq!==d.sq){ attemptUserMove(d.sq,sq,true); return; }  /* dropped on a new square */
+  if(!d.moved && d.reclick){ selected=null; renderSquares(); }             /* tapped selected piece again */
 }
 
 /* ============================================================
@@ -638,20 +718,33 @@ function evalText(r){
   return (whiteCp>=0?"+":"")+(whiteCp/100).toFixed(2);
 }
 
-/* ---------- Rendering ---------- */
-const GLYPH={p:"\u265F",n:"\u265E",b:"\u265D",r:"\u265C",q:"\u265B",k:"\u265A"};
-function squaresInOrder(flip){
-  var files=["a","b","c","d","e","f","g","h"];
-  var ranks=[8,7,6,5,4,3,2,1];
-  if(flip){ files=files.slice().reverse(); ranks=ranks.slice().reverse(); }
-  var out=[];
-  for(var r=0;r<8;r++) for(var f=0;f<8;f++) out.push({sq:files[f]+ranks[r], f:f, r:r, file:files[f], rank:ranks[r]});
-  return out;
-}
+/* ---------- Rendering ----------
+   Three layers like chessground: a wood board background, a highlights/dests grid,
+   and a pieces layer whose elements persist so a move can slide (FLIP) instead of
+   snapping. The pieces layer is only rebuilt when the position (FEN) actually
+   changes; selecting/highlighting only touches the squares layer, so a piece being
+   dragged is never torn out from under the pointer. */
+const MAESTRO="./pieces/maestro/";
+function pieceUrl(color,type){ return MAESTRO+color+type.toUpperCase()+".svg"; }
+
 function render(){
   var app=document.getElementById("app");
-  if(!line){ app.innerHTML=renderHome(); bindHome(); return; }
-  var flip=(line.side==="b");
+  if(!line){ app.innerHTML=renderHome(); bindHome(); boardLineId=null; lastFen=null; return; }
+  if(boardLineId!==line.id || !app.querySelector(".board")){
+    app.innerHTML='<div class="layout"><div class="boardcol"><div class="board">'+
+      '<div class="squares"></div><div class="pieces"></div></div></div>'+
+      '<div class="sidecol"></div></div>';
+    boardLineId=line.id; lastFen=null;
+    attachBoardPointer();
+  }
+  var fen=game.fen();
+  if(fen!==lastFen){ renderPieces(); lastFen=fen; }   /* only on a real position change */
+  renderSquares();
+  renderSide();
+}
+function renderSquares(){
+  var layer=document.querySelector(".squares"); if(!layer) return;
+  var flip=orient();
   var legalDests={};
   if(selected && userToMoveNow()){
     game.moves({square:selected,verbose:true}).forEach(function(m){ legalDests[m.to]=m.captured?"cap":"dot"; });
@@ -662,29 +755,51 @@ function render(){
     for(var rr=0;rr<8;rr++)for(var ff=0;ff<8;ff++){var cc=brd[rr][ff];
       if(cc&&cc.type==="k"&&cc.color===game.turn()){ checkSq="abcdefgh"[ff]+(8-rr); }}
   }
-  var html='<div class="layout"><div class="boardcol"><div class="board">';
-  squaresInOrder(flip).forEach(function(c){
-    var isLight=((c.sq.charCodeAt(0)-97)+parseInt(c.sq[1]))%2===0;
-    var cls="sq "+(isLight?"light":"dark");
-    if(selected===c.sq) cls+=" sel";
-    if(lastMove&&(lastMove.from===c.sq||lastMove.to===c.sq)) cls+=" last";
-    if(checkSq===c.sq) cls+=" check";
-    var pc=game.get(c.sq);
+  var fr=filesRanks(flip), html="";
+  for(var r=0;r<8;r++) for(var f=0;f<8;f++){
+    var sq=fr.files[f]+fr.ranks[r];
+    var isLight=((sq.charCodeAt(0)-97)+parseInt(sq[1],10))%2===0;
+    var cls="sq";
+    if(selected===sq) cls+=" sel";
+    if(lastMove&&(lastMove.from===sq||lastMove.to===sq)) cls+=" last";
+    if(checkSq===sq) cls+=" check";
     var inner="";
-    if(pc) inner+='<span class="pc '+pc.color+'">'+GLYPH[pc.type]+'</span>';
-    if(legalDests[c.sq]) inner+='<span class="dot '+(legalDests[c.sq]==="cap"?"cap":"")+'"></span>';
-    var showRank=(flip? c.f===7 : c.f===0);
-    var showFile=(flip? c.r===0 : c.r===7);
-    if(showRank) inner+='<span class="coord rank">'+c.rank+'</span>';
-    if(showFile) inner+='<span class="coord file">'+c.file+'</span>';
-    html+='<div class="'+cls+'" data-sq="'+c.sq+'">'+inner+'</div>';
-  });
-  html+='</div></div>';
-  html+='<div class="sidecol">'+renderSidePanel()+'</div></div>';
-  app.innerHTML=html;
-  Array.prototype.forEach.call(app.querySelectorAll(".sq"),function(el){
-    el.addEventListener("click",function(){ onSquareClick(el.getAttribute("data-sq")); });
-  });
+    if(legalDests[sq]) inner+='<span class="dot '+(legalDests[sq]==="cap"?"cap":"")+'"></span>';
+    if(flip? f===7 : f===0) inner+='<span class="coord rank '+(isLight?"lightc":"darkc")+'">'+fr.ranks[r]+'</span>';
+    if(flip? r===0 : r===7) inner+='<span class="coord file '+(isLight?"lightc":"darkc")+'">'+fr.files[f]+'</span>';
+    html+='<div class="'+cls+'">'+inner+'</div>';
+  }
+  layer.innerHTML=html;
+}
+function renderPieces(){
+  var layer=document.querySelector(".pieces"); if(!layer) return;
+  var flip=orient(), brd=game.board(), html="";
+  for(var rr=0;rr<8;rr++)for(var ff=0;ff<8;ff++){
+    var pc=brd[rr][ff]; if(!pc) continue;
+    var sq="abcdefgh"[ff]+(8-rr);
+    var cr=sqToColRow(sq,flip);
+    html+='<div class="pc" data-sq="'+sq+'" style="left:'+(cr.col*12.5)+'%;top:'+(cr.row*12.5)+'%;'+
+      'background-image:url('+pieceUrl(pc.color,pc.type)+')"></div>';
+  }
+  layer.innerHTML=html;
+  if(slideAnim){                                   /* FLIP: start the moved piece at its origin, let CSS slide it home */
+    var el=layer.querySelector('.pc[data-sq="'+slideAnim.to+'"]');
+    var b=document.querySelector(".board");
+    if(el && b){
+      var sz=b.clientWidth/8;
+      var a=sqToColRow(slideAnim.from,flip), z=sqToColRow(slideAnim.to,flip);
+      el.style.transition="none";
+      el.style.transform="translate("+((a.col-z.col)*sz)+"px,"+((a.row-z.row)*sz)+"px)";
+      el.getBoundingClientRect();                  /* force reflow so the start frame sticks */
+      el.style.transition="";
+      el.style.transform="translate(0,0)";
+    }
+    slideAnim=null;
+  }
+}
+function renderSide(){
+  var side=document.querySelector(".sidecol"); if(!side) return;
+  side.innerHTML=renderSidePanel();
   bindSidePanel();
 }
 function renderSidePanel(){
