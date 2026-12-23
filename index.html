@@ -51,6 +51,11 @@
     transform:translate(-50%,-50%);background:rgba(20,28,18,.30);pointer-events:none;z-index:1}
   .dot.cap{width:92%;height:92%;background:transparent;box-sizing:border-box;
     border:6px solid rgba(20,28,18,.30)}
+  .bdot{position:absolute;left:50%;top:50%;width:36%;height:36%;border-radius:50%;
+    transform:translate(-50%,-50%);background:rgba(122,162,247,.55);
+    box-shadow:0 0 0 2px rgba(122,162,247,.35);pointer-events:none;z-index:1}
+  .bring{position:absolute;inset:7%;border-radius:9px;pointer-events:none;z-index:1;
+    box-shadow:inset 0 0 0 3px rgba(122,162,247,.7)}
   .coord{position:absolute;font-size:10px;font-weight:700;opacity:.92;pointer-events:none;z-index:1;
     text-shadow:0 1px 1px rgba(0,0,0,.3)}
   .coord.file{right:3px;bottom:1px}
@@ -68,6 +73,7 @@
   .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
     font-size:12px;font-weight:600;background:var(--panel2);border:1px solid var(--line)}
   .pill.alert{background:rgba(251,191,36,.15);border-color:var(--warn);color:var(--warn)}
+  .pill.branch{background:rgba(122,162,247,.16);border-color:var(--accent);color:var(--accent)}
   .pill .sw{width:11px;height:11px;border-radius:3px;border:1px solid #000}
   .feedback{min-height:24px;font-size:14px;font-weight:600;margin:10px 0 4px}
   .feedback.good{color:var(--good)} .feedback.bad{color:var(--bad)} .feedback.info{color:var(--warn)}
@@ -923,6 +929,16 @@ function renderSquares(){
   if(selected && userToMoveNow()){
     game.moves({square:selected,verbose:true}).forEach(function(m){ legalDests[m.to]=m.captured?"cap":"dot"; });
   }
+  /* Branch markers: when it's your move and several moves are all "book" here,
+     ring the pieces that can move and dot their destinations (until you pick one). */
+  var branchFrom={}, branchTo={};
+  if(userToMoveNow() && !selected && currentChildren.length>1){
+    var gb=new window.Chess(game.fen());
+    currentChildren.forEach(function(c){
+      var m=null; try{ m=gb.move(c.m,{sloppy:true}); }catch(e){}
+      if(m){ branchFrom[m.from]=true; branchTo[m.to]=true; gb.undo(); }
+    });
+  }
   var checkSq=null;
   if(game.in_check()){
     var brd=game.board();
@@ -938,6 +954,8 @@ function renderSquares(){
     if(lastMove&&(lastMove.from===sq||lastMove.to===sq)) cls+=" last";
     if(checkSq===sq) cls+=" check";
     var inner="";
+    if(branchFrom[sq]) inner+='<span class="bring"></span>';
+    if(branchTo[sq]) inner+='<span class="bdot"></span>';
     if(legalDests[sq]) inner+='<span class="dot '+(legalDests[sq]==="cap"?"cap":"")+'"></span>';
     if(flip? f===7 : f===0) inner+='<span class="coord rank '+(isLight?"lightc":"darkc")+'">'+fr.ranks[r]+'</span>';
     if(flip? r===0 : r===7) inner+='<span class="coord file '+(isLight?"lightc":"darkc")+'">'+fr.files[f]+'</span>';
@@ -1000,6 +1018,7 @@ function renderSidePanel(){
   else if(line.preline) h+='<div class="preline">'+line.preline+'</div>';
   else if(titleDesc) h+='<div class="preline">'+titleDesc+'</div>';
   h+='<div class="turnrow"><span class="pill"><span class="sw" style="background:'+sideColor+'"></span>'+turnTxt+'</span>';
+  if(userToMoveNow() && currentChildren.length>1) h+='<span class="pill branch">\u21C4 '+currentChildren.length+' correct moves here</span>';
   if(line.count) h+='<span class="pill">seen '+line.count+'\u00D7</span>';
   h+='</div>';
   h+='<div class="feedback '+feedback.kind+'">'+(feedback.text||"&nbsp;")+'</div>';
