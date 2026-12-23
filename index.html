@@ -421,7 +421,7 @@ function advanceOpponent(){
     if(!mv){ feedback={text:"Data error in line: "+node.m,kind:"bad"}; done=true; busy=true; return; }
     lastMove={from:mv.from,to:mv.to};
     slideAnim={from:mv.from,to:mv.to};
-    playSound(mv.captured?"capture":"move");
+    playSound(moveSound(mv));
     lastNode=node;
     currentChildren=node.c||[];
   }
@@ -459,7 +459,7 @@ function attemptUserMove(from,to,viaDrag){
   lastMove={from:mv.from,to:mv.to};
   lastNode=match;
   currentChildren=match.c||[];
-  playSound(mv.captured?"capture":"move");
+  playSound(moveSound(mv));
   stats.correct++; stats.streak++; selected=null;
   feedback={text:"Correct \u2713",kind:"good"};
   busy=true;                               /* lock input while the reply is coming */
@@ -834,38 +834,21 @@ function exitLine(){   /* leave the drill, back to the relevant line list */
   line=null; render();
 }
 
-/* ---------- Move / capture sound (synthesized, no asset files, offline) ----------
-   A short wood "click" for a move and a softer thud+noise for a capture. The
-   AudioContext is created lazily and resumed on the first user gesture. */
-let _actx=null;
-function audioCtx(){
-  try{ if(!_actx) _actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ _actx=null; }
-  if(_actx && _actx.state==="suspended"){ _actx.resume(); }
-  return _actx;
+/* ---------- Move / capture sound (Lichess "standard" set, bundled & offline) ----------
+   The real Lichess Move/Capture/Check samples, preloaded once and cloned per
+   play so rapid moves can overlap. Served from ./sounds (precached by the SW). */
+const SOUNDS={ move:"./sounds/Move.mp3", capture:"./sounds/Capture.mp3", check:"./sounds/Check.mp3" };
+let _audio={};
+function primeAudio(){
+  for(var k in SOUNDS){ if(!_audio[k]){ var a=new Audio(SOUNDS[k]); a.preload="auto"; a.volume=0.65; _audio[k]=a; } }
 }
+function moveSound(mv){ return /[+#]/.test(mv.san) ? "check" : (mv.captured ? "capture" : "move"); }
 function playSound(kind){
-  var ac=audioCtx(); if(!ac) return;
-  var t=ac.currentTime;
   try{
-    if(kind==="capture"){
-      var dur=0.15, sr=ac.sampleRate, buf=ac.createBuffer(1,Math.floor(sr*dur),sr), d=buf.getChannelData(0);
-      for(var i=0;i<d.length;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2); }
-      var src=ac.createBufferSource(); src.buffer=buf;
-      var nf=ac.createBiquadFilter(); nf.type="lowpass"; nf.frequency.value=1700;
-      var ng=ac.createGain(); ng.gain.value=0.18;
-      src.connect(nf); nf.connect(ng); ng.connect(ac.destination); src.start(t);
-      var o=ac.createOscillator(); o.type="sine";
-      o.frequency.setValueAtTime(190,t); o.frequency.exponentialRampToValueAtTime(72,t+0.13);
-      var og=ac.createGain();
-      og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(0.32,t+0.01); og.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
-      o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t+0.18);
-    } else {
-      var o2=ac.createOscillator(); o2.type="triangle";
-      o2.frequency.setValueAtTime(430,t); o2.frequency.exponentialRampToValueAtTime(235,t+0.06);
-      var g2=ac.createGain();
-      g2.gain.setValueAtTime(0.0001,t); g2.gain.exponentialRampToValueAtTime(0.17,t+0.008); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
-      o2.connect(g2); g2.connect(ac.destination); o2.start(t); o2.stop(t+0.11);
-    }
+    primeAudio();
+    var base=_audio[kind]||_audio.move; if(!base) return;
+    var a=base.cloneNode(true); a.volume=base.volume;
+    var p=a.play(); if(p && p.catch) p.catch(function(){});
   }catch(e){}
 }
 
