@@ -62,6 +62,11 @@
   .coord.rank{left:3px;top:1px}
   .coord.lightc{color:#8a6c4e}
   .coord.darkc{color:#efe6d4}
+  .branchbar{margin-top:10px;display:none;align-items:center;justify-content:center;gap:8px;
+    padding:9px 12px;border-radius:10px;font-size:13px;font-weight:650;line-height:1.5;
+    text-align:center;background:rgba(122,162,247,.16);border:1px solid var(--accent);color:var(--accent)}
+  .branchbar.on{display:flex}
+  .branchbar b{color:var(--text);font-weight:700}
 
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
   .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
@@ -462,6 +467,7 @@ let boardLineId=null, lastFen=null;       /* so pieces only rebuild on a real po
 let moveStack=[];                         /* snapshots at each of your decision points, for Take back */
 let lastNode=null, revealInfo=null;       /* last tree node reached + the name reveal at finish */
 let forcedVar=null;                        /* when set, drill one specific variation (study mode) */
+let answerShown=false;                      /* "Show answer" pressed -> reveal every valid move */
 function stripSan(s){ return s.replace(/[+#?!]+$/,""); }
 function isNamed(l){ return !!((progress[l.id]||{}).named); }   /* mystery line solved -> name unlocked */
 
@@ -476,7 +482,7 @@ function startLine(l,group,vi){
   selected=null; lastMove=null; lineMistake=false; busy=false; sidelineHit=false;
   feedback={text:"",kind:""}; engineOut=null;
   slideAnim=null; drag=null; moveStack=[];
-  lastNode=null; revealInfo=null;
+  lastNode=null; revealInfo=null; answerShown=false;
   advanceOpponent();
   render();
 }
@@ -513,6 +519,7 @@ function finishLine(){
 }
 function attemptUserMove(from,to,viaDrag){
   if(busy||!userToMoveNow()) return;
+  answerShown=false;
   /* capture the position BEFORE this move so Take back can return here */
   var snap={fen:game.fen(),children:currentChildren,lastMove:lastMove,lastNode:lastNode,
             sidelineHit:sidelineHit,lineMistake:lineMistake,stats:Object.assign({},stats)};
@@ -550,18 +557,18 @@ function takeBack(){
   game=new window.Chess(s.fen);
   currentChildren=s.children; lastMove=s.lastMove; lastNode=s.lastNode||null;
   sidelineHit=s.sidelineHit; lineMistake=s.lineMistake; stats=s.stats;
-  done=false; busy=false; selected=null; slideAnim=null; engineOut=null; revealInfo=null;
+  done=false; busy=false; selected=null; slideAnim=null; engineOut=null; revealInfo=null; answerShown=false;
   feedback={text:"Took back your move.",kind:"info"};
   saveProgress();
   render();
 }
 function showAnswer(){
   if(busy||!userToMoveNow()) return;
-  var main=currentChildren[0];
-  feedback={text:"Play: "+main.m, kind:"info"};
-  var g2=new window.Chess(game.fen());
-  var m=g2.move(main.m,{sloppy:true});
-  if(m){ selected=m.from; lastMove={from:m.from,to:m.to}; }
+  answerShown=true; selected=null;          /* keep every move's markers visible */
+  var moves=currentChildren.map(function(c){ return c.m; });
+  feedback = moves.length>1
+    ? {text:"Valid moves: "+moves.join(", "), kind:"info"}
+    : {text:"Play: "+moves[0], kind:"info"};
   render();
 }
 
@@ -928,7 +935,8 @@ function render(){
   if(boardLineId!==line.id || !app.querySelector(".board")){
     app.innerHTML='<div class="layout"><div class="boardcol">'+
       '<button class="btn-sm backbtn" id="btnBack">\u2190 Back to lines</button>'+
-      '<div class="board"><div class="squares"></div><div class="pieces"></div></div></div>'+
+      '<div class="board"><div class="squares"></div><div class="pieces"></div></div>'+
+      '<div class="branchbar"></div></div>'+
       '<div class="sidecol"></div></div>';
     boardLineId=line.id; lastFen=null;
     attachBoardPointer();
@@ -937,7 +945,22 @@ function render(){
   var fen=game.fen();
   if(fen!==lastFen){ renderPieces(); lastFen=fen; }   /* only on a real position change */
   renderSquares();
+  updateBranchBar();
   renderSide();
+}
+function updateBranchBar(){
+  var bar=document.querySelector(".branchbar"); if(!bar) return;
+  if(userToMoveNow() && currentChildren.length>1){
+    bar.className="branchbar on";
+    bar.innerHTML = answerShown
+      ? '\u21C4 Valid moves: '+currentChildren.map(function(c){ return '<b>'+c.m+'</b>'; }).join(", ")
+      : '\u21C4 '+currentChildren.length+' valid moves here';
+  } else if(answerShown && userToMoveNow() && currentChildren.length===1){
+    bar.className="branchbar on";
+    bar.innerHTML='Answer: <b>'+currentChildren[0].m+'</b>';
+  } else {
+    bar.className="branchbar"; bar.innerHTML="";
+  }
 }
 function renderSquares(){
   var layer=document.querySelector(".squares"); if(!layer) return;
@@ -949,7 +972,7 @@ function renderSquares(){
   /* Branch markers: when it's your move and several moves are all "book" here,
      ring the pieces that can move and dot their destinations (until you pick one). */
   var branchFrom={}, branchTo={};
-  if(userToMoveNow() && !selected && currentChildren.length>1){
+  if(userToMoveNow() && !selected && (currentChildren.length>1 || answerShown)){
     var gb=new window.Chess(game.fen());
     currentChildren.forEach(function(c){
       var m=null; try{ m=gb.move(c.m,{sloppy:true}); }catch(e){}
