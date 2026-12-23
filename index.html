@@ -357,6 +357,7 @@ const VAR_KIND={
 };
 function varKind(name){ return VAR_KIND[name]||"book"; }
 const KIND_LABEL={ book:"Main book line", side:"Sideline (still theory)", offbook:"Off-book \u2014 punish it" };
+const KIND_BADGE={ book:"Book", side:"Sideline", offbook:"Off-book" };
 const KIND_PHRASE={ book:"a main book line", side:"a sound sideline \u2014 it deviates from the main line but stays in theory", offbook:"an off-book move you had to punish" };
 function forcedTree(l,vi){
   var s=l.seqs[vi], nodes=chainNodes(s.moves), n=nodes[0];
@@ -999,13 +1000,12 @@ function renderSidePanel(){
   var sideLabel=line.side==="w"?"White":"Black";
   var turnTxt = done ? "Finished" : (userToMoveNow() ? "Your move" : "\u2026");
   var moveNo=Math.floor(game.history({verbose:false}).length/2)+1;
-  var forced = (forcedVar!=null && line.seqs);               /* study a specific named variation */
-  var vinfo  = forced ? line.seqs[forcedVar] : null;
-  var mystery=line.mystery && !done && !forced;              /* name hidden only in recognition mode */
-  var revName = vinfo ? vinfo.name : (revealInfo? revealInfo.name : null);
+  var forced = (forcedVar!=null && line.seqs);               /* one picked variation (still solved blind) */
+  var mystery=line.mystery && !done;                         /* name hidden whenever you're solving */
+  var revName = (!mystery && revealInfo)? revealInfo.name : null;
   var titleName = mystery ? "Mystery Italian line" : (revName || line.name);
-  var titleEco  = mystery ? "" : (vinfo? vinfo.eco : (revealInfo? revealInfo.eco : line.eco));
-  var titleDesc = mystery ? null : (vinfo? vinfo.desc : (revealInfo? revealInfo.desc : null));
+  var titleEco  = mystery ? "" : (revealInfo? revealInfo.eco : line.eco);
+  var titleDesc = mystery ? null : (revealInfo? revealInfo.desc : null);
   var h="";
   h+='<div class="card">';
   h+='<div class="linename">'+titleName+'</div>';
@@ -1014,7 +1014,7 @@ function renderSidePanel(){
     h+='<div class="turnrow" style="margin-bottom:6px"><span class="pill'+(kd==="offbook"?" alert":"")+'">'+KIND_LABEL[kd]+'</span>';
     if(forced && line.seqs.length>1) h+='<span class="pill">Variation '+(forcedVar+1)+' / '+line.seqs.length+'</span>';
     h+='</div>'; }
-  if(mystery) h+='<div class="preline">Recognise the position and play White\u2019s best move \u2014 more than one good move may be accepted.</div>';
+  if(mystery) h+='<div class="preline">Recognise the position and play White\u2019s best move'+(forcedVar==null?' \u2014 more than one good move may be accepted.':'.')+'</div>';
   else if(line.preline) h+='<div class="preline">'+line.preline+'</div>';
   else if(titleDesc) h+='<div class="preline">'+titleDesc+'</div>';
   h+='<div class="turnrow"><span class="pill"><span class="sw" style="background:'+sideColor+'"></span>'+turnTxt+'</span>';
@@ -1140,13 +1140,28 @@ function renderRepertoireHome(){
   h+=drillBar("repertoire");
   return h;
 }
+function varRow(l,vi){
+  var s=l.seqs[vi], kd=varKind(s.name), solved=isNamed(l);
+  var sw=l.side==="w"?"#fbfbfd":"#1b1f27";
+  var cls={book:"basic",side:"intermediate",offbook:"gap"}[kd]||"basic";
+  var h='<div class="lrow" data-line="'+l.id+'" data-vi="'+vi+'">';
+  h+='<span class="side-sw" style="background:'+sw+'"></span>';
+  h+='<span class="meta"><span class="nm">'+(solved?"\u2713 ":"")+s.name+'</span>';
+  if(s.desc) h+='<span class="dd2">'+s.desc+'</span>';
+  h+='</span>';
+  h+='<span class="lvl '+cls+'">'+KIND_BADGE[kd]+'</span></div>';
+  return h;
+}
 function renderItalianHome(){
   var it=groupLines("italian");
   var h='<div class="card"><h2>Italian Game \u2014 1.e4 e5 2.Nf3 Nc6 3.Bc4</h2>';
-  h+='<p class="intro">One drill per Black set-up, with the name hidden \u2014 recognise the position and play White\u2019s best. Where White has more than one good move, any of them is accepted and the game follows your choice to the end. The opening\u2019s name is revealed when you finish it. You always play White.</p>';
-  h+='<div class="lines">';
-  it.forEach(function(l,i){ h+=lineRow(l,i+1); });
-  h+='</div></div>';
+  h+='<p class="intro">Every variation is listed here by name \u2014 pick one to drill, or hit Drill for a random one. While you solve, the name is hidden: recognise the position and play White\u2019s best (more than one move may be accepted). The name and whether it was a book line, a sideline or an off-book move are revealed when you finish. You always play White.</p>';
+  it.forEach(function(l){
+    h+='<div class="grouphdr">'+l.name+'</div><div class="lines">';
+    (l.seqs||[]).forEach(function(s,vi){ h+=varRow(l,vi); });
+    h+='</div>';
+  });
+  h+='</div>';
   h+=drillBar("italian");
   return h;
 }
@@ -1194,7 +1209,10 @@ function bindHome(){
     el.onclick=function(){ activeGroup=el.getAttribute("data-tab"); render(); };
   });
   Array.prototype.forEach.call(app.querySelectorAll(".lrow"),function(el){
-    el.onclick=function(){ startLine(findLine(el.getAttribute("data-line")), activeGroup); };
+    el.onclick=function(){
+      var vi=el.getAttribute("data-vi");
+      startLine(findLine(el.getAttribute("data-line")), activeGroup, vi!=null?parseInt(vi,10):undefined);
+    };
   });
   var b;
   if(b=app.querySelector("#btnDrill")) b.onclick=function(){ startLine(pickNextLine(null,activeGroup), activeGroup); };
