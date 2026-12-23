@@ -246,8 +246,18 @@ const LINES=[
         moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","d3","Nf6","O-O","O-O","Re1","d6","c3","a6","Nbd2","Ba7","Nf1","h6","Ng3","Be6"] },
       { name:"Evans Gambit", eco:"C52", desc:"4.b4!? \u2014 a pawn for a huge centre and fast development.",
         moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","b4","Bxb4","c3","Ba5","d4","exd4","O-O","d6","cxd4","Bb6"] },
-      { name:"Deutz Gambit", eco:"C54", desc:"4.O-O and the rare 5.d4!? pawn gambit for a quick initiative.",
-        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","O-O","Nf6","d4"] },
+      { name:"Giuoco Piano \u2014 Greco Attack", eco:"C54", desc:"4.c3 Nf6 5.d4 and 7.Nc3!? \u2014 if Black grabs with \u2026Nxc3/\u2026Bxc3, 10.Ba3! pins the king in the centre and wins.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","d4","exd4","cxd4","Bb4+","Nc3","Nxe4","O-O","Nxc3","bxc3","Bxc3","Ba3"] },
+      { name:"Giuoco Piano \u2014 Greco Attack", eco:"C54", desc:"Correct is 8\u2026Bxc3; then 9.d5! (the M\u00f8ller) regains the piece with a strong attack \u2014 deep theory.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","d4","exd4","cxd4","Bb4+","Nc3","Nxe4","O-O","Bxc3","d5"] },
+      { name:"Giuoco Piano \u2014 c3 & castle (d6 bind)", eco:"C54", desc:"4.c3 Nf6 5.O-O \u2014 if Black mimics with 5\u2026O-O?, 6.d4 and the d5\u2013e5\u2013d6 roll blockades Black.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","O-O","O-O","d4","exd4","cxd4","Bb6","d5","Ne7","e5","Ne8","d6"] },
+      { name:"Giuoco Piano \u2014 c3 & castle (d6 bind)", eco:"C54", desc:"Correct is 5\u2026d6, keeping the tension; 6.d4 Bb6 is a normal Giuoco \u2014 no bind.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","O-O","d6","d4","Bb6"] },
+      { name:"Deutz Gambit", eco:"C54", desc:"4.O-O and 5.d4!? \u2014 punish 5\u2026exd4 with 6.e5 and 7.Bxf7+; only 5\u2026Bxd4 holds.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","O-O","Nf6","d4","exd4","e5","Ng4","Bxf7+","Kxf7","Ng5+","Kg8","Qxg4"] },
+      { name:"Deutz Gambit", eco:"C54", desc:"The good defence: 5\u2026Bxd4 6.Nxd4 Nxd4 7.f4 \u2014 White has only a pawn\u2019s worth of initiative, no trap.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","O-O","Nf6","d4","Bxd4","Nxd4","Nxd4","f4"] },
       { name:"Giuoco Pianissimo \u2014 h4 mating attack", eco:"C50", desc:"4.Nc3 and a Greco-style h4 storm: Black grabs everything and is mated.",
         moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","Nc3","Nf6","d3","O-O","Bg5","h6","h4","hxg5","hxg5","Ng4","g6","Nxf2","Nxe5","Nxd1","gxf7+","Rxf7","Bxf7+","Kf8","Rh8+","Ke7","Nd5+","Kd6","Nc4#"] }
     ]},
@@ -344,6 +354,8 @@ const VAR_KIND={
   "Giuoco Piano (Main Line)":"book",
   "Giuoco Pianissimo (quiet d3)":"book",
   "Evans Gambit":"side",
+  "Giuoco Piano \u2014 Greco Attack":"side",
+  "Giuoco Piano \u2014 c3 & castle (d6 bind)":"side",
   "Deutz Gambit":"side",
   "Giuoco Pianissimo \u2014 h4 mating attack":"offbook",
   "Two Knights Defence (5\u2026Na5)":"book",
@@ -359,23 +371,27 @@ function varKind(name){ return VAR_KIND[name]||"book"; }
 const KIND_LABEL={ book:"Main book line", side:"Sideline (still theory)", offbook:"Off-book \u2014 punish it" };
 const KIND_BADGE={ book:"Book", side:"Sideline", offbook:"Off-book" };
 const KIND_PHRASE={ book:"a main book line", side:"a sound sideline \u2014 it deviates from the main line but stays in theory", offbook:"an off-book move you had to punish" };
-function forcedTree(l,vi){
-  var s=l.seqs[vi], nodes=chainNodes(s.moves), n=nodes[0];
-  while(n && n.c && n.c.length) n=n.c[0];
-  if(n) n.end={name:s.name,eco:s.eco,desc:s.desc};
-  return nodes;
+/* A "variation" is every seq of a line that shares a name; merging them keeps the
+   opponent's branches (e.g. a trap move vs the correct defence) inside one drill. */
+function forcedTree(l,name){
+  var subs=(l.seqs||[]).filter(function(s){return s.name===name;});
+  return mergeSeqs(subs.length?subs:(l.seqs||[]));
+}
+function varNames(l){
+  var names=[]; (l.seqs||[]).forEach(function(s){ if(names.indexOf(s.name)<0) names.push(s.name); });
+  return names;
 }
 function italianVarList(){
   var out=[];
-  groupLines("italian").forEach(function(l){ (l.seqs||[]).forEach(function(s,vi){ out.push({line:l,vi:vi}); }); });
+  groupLines("italian").forEach(function(l){ varNames(l).forEach(function(nm){ out.push({line:l,name:nm}); }); });
   return out;
 }
 function nextVariation(){
   var list=italianVarList(); if(!list.length) return;
   var idx=-1;
-  if(line){ for(var i=0;i<list.length;i++){ if(list[i].line.id===line.id && list[i].vi===forcedVar){ idx=i; break; } } }
+  if(line){ for(var i=0;i<list.length;i++){ if(list[i].line.id===line.id && list[i].name===forcedVar){ idx=i; break; } } }
   idx=(idx+1)%list.length;
-  startLine(list[idx].line,"italian",list[idx].vi);
+  startLine(list[idx].line,"italian",list[idx].name);
 }
 
 /* ---------- Persistence ---------- */
@@ -454,7 +470,7 @@ function startLine(l,group,vi){
   if(group) drillGroup=group;
   line=l; ensureProgress(l.id);
   game=l.startFen? new window.Chess(l.startFen) : new window.Chess();
-  forcedVar=(typeof vi==="number" && l.seqs && l.seqs[vi])?vi:null;
+  forcedVar=(typeof vi==="string" && l.seqs && l.seqs.some(function(s){return s.name===vi;}))?vi:null;
   currentChildren = forcedVar!=null ? forcedTree(l,forcedVar) : l._tree;
   done=false;
   selected=null; lastMove=null; lineMistake=false; busy=false; sidelineHit=false;
@@ -1012,7 +1028,7 @@ function renderSidePanel(){
   h+='<div class="lineeco">'+(titleEco?"ECO "+titleEco+" \u00B7 ":"")+'You play <b style="color:var(--text)">'+sideLabel+'</b></div>';
   if(!mystery && revName){ var kd=varKind(revName);
     h+='<div class="turnrow" style="margin-bottom:6px"><span class="pill'+(kd==="offbook"?" alert":"")+'">'+KIND_LABEL[kd]+'</span>';
-    if(forced && line.seqs.length>1) h+='<span class="pill">Variation '+(forcedVar+1)+' / '+line.seqs.length+'</span>';
+    if(forced){ var vn=varNames(line); if(vn.length>1) h+='<span class="pill">Variation '+(vn.indexOf(forcedVar)+1)+' / '+vn.length+'</span>'; }
     h+='</div>'; }
   if(mystery) h+='<div class="preline">Recognise the position and play White\u2019s best move'+(forcedVar==null?' \u2014 more than one good move may be accepted.':'.')+'</div>';
   else if(line.preline) h+='<div class="preline">'+line.preline+'</div>';
@@ -1140,11 +1156,11 @@ function renderRepertoireHome(){
   h+=drillBar("repertoire");
   return h;
 }
-function varRow(l,vi){
-  var s=l.seqs[vi], kd=varKind(s.name), solved=isNamed(l);
+function varRow(l,s){
+  var kd=varKind(s.name), solved=isNamed(l);
   var sw=l.side==="w"?"#fbfbfd":"#1b1f27";
   var cls={book:"basic",side:"intermediate",offbook:"gap"}[kd]||"basic";
-  var h='<div class="lrow" data-line="'+l.id+'" data-vi="'+vi+'">';
+  var h='<div class="lrow" data-line="'+l.id+'" data-var="'+s.name+'">';
   h+='<span class="side-sw" style="background:'+sw+'"></span>';
   h+='<span class="meta"><span class="nm">'+(solved?"\u2713 ":"")+s.name+'</span>';
   if(s.desc) h+='<span class="dd2">'+s.desc+'</span>';
@@ -1158,7 +1174,8 @@ function renderItalianHome(){
   h+='<p class="intro">Every variation is listed here by name \u2014 pick one to drill, or hit Drill for a random one. While you solve, the name is hidden: recognise the position and play White\u2019s best (more than one move may be accepted). The name and whether it was a book line, a sideline or an off-book move are revealed when you finish. You always play White.</p>';
   it.forEach(function(l){
     h+='<div class="grouphdr">'+l.name+'</div><div class="lines">';
-    (l.seqs||[]).forEach(function(s,vi){ h+=varRow(l,vi); });
+    var seen={};
+    (l.seqs||[]).forEach(function(s){ if(!seen[s.name]){ seen[s.name]=1; h+=varRow(l,s); } });
     h+='</div>';
   });
   h+='</div>';
@@ -1210,8 +1227,8 @@ function bindHome(){
   });
   Array.prototype.forEach.call(app.querySelectorAll(".lrow"),function(el){
     el.onclick=function(){
-      var vi=el.getAttribute("data-vi");
-      startLine(findLine(el.getAttribute("data-line")), activeGroup, vi!=null?parseInt(vi,10):undefined);
+      var vn=el.getAttribute("data-var");
+      startLine(findLine(el.getAttribute("data-line")), activeGroup, vn!=null?vn:undefined);
     };
   });
   var b;
