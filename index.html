@@ -86,6 +86,7 @@
   button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
   .btnrow{display:flex;gap:8px;flex-wrap:wrap}
   .btn-sm{padding:6px 11px;font-size:13px}
+  .backbtn{margin-bottom:10px}
 
   .stats{display:flex;gap:10px;flex-wrap:wrap}
   .stat{flex:1 1 70px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
@@ -767,16 +768,22 @@ function evalBar(r){
    dragged is never torn out from under the pointer. */
 const MAESTRO="./pieces/maestro/";
 function pieceUrl(color,type){ return MAESTRO+color+type.toUpperCase()+".svg"; }
+function exitLine(){   /* leave the drill, back to the relevant line list */
+  activeGroup=(drillGroup==="gaps"||drillGroup==="faced")?"games":drillGroup;
+  line=null; render();
+}
 
 function render(){
   var app=document.getElementById("app");
   if(!line){ app.innerHTML=renderHome(); bindHome(); boardLineId=null; lastFen=null; return; }
   if(boardLineId!==line.id || !app.querySelector(".board")){
-    app.innerHTML='<div class="layout"><div class="boardcol"><div class="board">'+
-      '<div class="squares"></div><div class="pieces"></div></div></div>'+
+    app.innerHTML='<div class="layout"><div class="boardcol">'+
+      '<button class="btn-sm backbtn" id="btnBack">\u2190 Back to lines</button>'+
+      '<div class="board"><div class="squares"></div><div class="pieces"></div></div></div>'+
       '<div class="sidecol"></div></div>';
     boardLineId=line.id; lastFen=null;
     attachBoardPointer();
+    var bb=app.querySelector("#btnBack"); if(bb) bb.onclick=exitLine;
   }
   var fen=game.fen();
   if(fen!==lastFen){ renderPieces(); lastFen=fen; }   /* only on a real position change */
@@ -924,7 +931,7 @@ function bindSidePanel(){
   if(b=app.querySelector("#btnUndo")) b.onclick=takeBack;
   if(b=app.querySelector("#btnRestart")) b.onclick=function(){ startLine(line); };
   if(b=app.querySelector("#btnEngine")) b.onclick=runEngineHere;
-  if(b=app.querySelector("#btnHome")) b.onclick=function(){ activeGroup=(drillGroup==="gaps"||drillGroup==="faced")?"games":drillGroup; line=null; render(); };
+  if(b=app.querySelector("#btnHome")) b.onclick=exitLine;
 }
 
 /* ---------- Home ---------- */
