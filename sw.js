@@ -4,7 +4,7 @@
    - Static assets (icons, manifest) are cache-first.
    - CDN libs (chess.js, Stockfish) are stale-while-revalidate (offline after first use).
    Bump CACHE on a deploy only if you want to force-drop old cached assets. */
-const CACHE = "opening-trainer-v5";
+const CACHE = "opening-trainer-v6";
 const SHELL = [
   "./",
   "./index.html",

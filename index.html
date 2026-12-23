@@ -194,7 +194,7 @@ function showFatal(msg){ document.getElementById("app").innerHTML='<div class="e
    vars = realistic sidelines {at, line}: `at` = ply index into main at which
    the OPPONENT deviates; `line` = SAN sequence from that point. */
 const LINES=[
-  { id:"italian", name:"Italian Game (Giuoco Piano)", eco:"C54", side:"w", groups:["repertoire","italian"], level:"basic",
+  { id:"italian", name:"Italian Game (Giuoco Piano)", eco:"C54", side:"w", groups:["repertoire"], level:"basic",
     main:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","d4","exd4","cxd4","Bb4+","Bd2","Bxd2+","Nbxd2","d5","exd5","Nxd5","O-O","O-O"],
     vars:[
       { at:5, line:["Nf6","Ng5","d5","exd5","Na5","Bb5+","c6","dxc6","bxc6","Be2"] },
@@ -227,26 +227,55 @@ const LINES=[
       { at:4, line:["exd5","cxd5","Bd3","Nc6","c3","Nf6"] }
     ]},
 
-  { id:"italian-pianissimo", name:"Giuoco Pianissimo (quiet d3)", eco:"C50", side:"w", groups:["italian"], level:"basic",
-    desc:"The modern quiet main line: d3, castle, slow build-up.",
-    main:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","d3","d6","O-O","O-O","Re1","a6","Nbd2","Ba7"] },
-  { id:"italian-twoknights", name:"Two Knights Defense", eco:"C58", side:"w", groups:["italian"], level:"basic",
-    desc:"Black plays 3...Nf6; 4.Ng5 d5 5.exd5 Na5 main line.",
-    main:["e4","e5","Nf3","Nc6","Bc4","Nf6","Ng5","d5","exd5","Na5","Bb5+","c6","dxc6","bxc6","Be2","h6","Nf3","e4","Ne5","Bd6"] },
-  { id:"italian-hungarian", name:"Hungarian Defense", eco:"C50", side:"w", groups:["italian"], level:"basic",
-    desc:"The passive 3...Be7; grab the center with d4.",
-    main:["e4","e5","Nf3","Nc6","Bc4","Be7","d4","exd4","Nxd4","d6","Nc3","Nf6","O-O","O-O"] },
-
-  { id:"italian-friedliver", name:"Fried Liver Attack", eco:"C57", side:"w", groups:["italian"], level:"intermediate",
-    desc:"Punishing 5...Nxd5 with the classic 6.Nxf7!? knight sacrifice.",
-    main:["e4","e5","Nf3","Nc6","Bc4","Nf6","Ng5","d5","exd5","Nxd5","Nxf7","Kxf7","Qf3+","Ke6","Nc3"] },
-  { id:"italian-evans", name:"Evans Gambit", eco:"C52", side:"w", groups:["italian"], level:"intermediate",
-    desc:"4.b4!? \u2014 sacrifice a pawn for a big center and fast development.",
-    main:["e4","e5","Nf3","Nc6","Bc4","Bc5","b4","Bxb4","c3","Ba5","d4","exd4","O-O","d6","cxd4","Bb6"],
-    vars:[ { at:7, line:["Bb6","a4","a6","c3","Nf6","d3"] } ] },
-  { id:"italian-pianissimo-modern", name:"Pianissimo \u2014 Nf1\u2013g3 plan", eco:"C50", side:"w", groups:["italian"], level:"intermediate",
-    desc:"The modern maneuver: reroute the knight d2\u2013f1\u2013g3 to pressure f5/e4.",
-    main:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","d3","d6","O-O","O-O","Re1","a6","Nbd2","Ba7","Nf1","h6","Ng3","Be6"] }
+  /* ===== Italian complex: one category, names hidden until you solve them =====
+     Each entry is a position to RECOGNISE (you always play White). `seqs` are full
+     move sequences merged into one tree, so where White has more than one sound
+     move every one is accepted and the game follows the branch you chose to its
+     end. The name/eco/desc on each sequence is the reveal shown when you finish. */
+  { id:"it-bc5", side:"w", groups:["italian"], mystery:true, name:"Italian \u2014 3\u2026Bc5", eco:"C50",
+    seqs:[
+      { name:"Giuoco Piano (Main Line)", eco:"C54", desc:"4.c3 then d4 \u2014 build the big centre.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","c3","Nf6","d4","exd4","cxd4","Bb4+","Bd2","Bxd2+","Nbxd2","d5","exd5","Nxd5","O-O","O-O"] },
+      { name:"Giuoco Pianissimo (quiet d3)", eco:"C50", desc:"The slow modern build-up with the Nd2\u2013f1\u2013g3 plan.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","d3","Nf6","O-O","O-O","Re1","d6","c3","a6","Nbd2","Ba7","Nf1","h6","Ng3","Be6"] },
+      { name:"Evans Gambit", eco:"C52", desc:"4.b4!? \u2014 a pawn for a huge centre and fast development.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","b4","Bxb4","c3","Ba5","d4","exd4","O-O","d6","cxd4","Bb6"] },
+      { name:"Deutz Gambit", eco:"C54", desc:"4.O-O and the rare 5.d4!? pawn gambit for a quick initiative.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","O-O","Nf6","d4"] },
+      { name:"Giuoco Pianissimo \u2014 h4 mating attack", eco:"C50", desc:"4.Nc3 and a Greco-style h4 storm: Black grabs everything and is mated.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","Nc3","Nf6","d3","O-O","Bg5","h6","h4","hxg5","hxg5","Ng4","g6","Nxf2","Nxe5","Nxd1","gxf7+","Rxf7","Bxf7+","Kf8","Rh8+","Ke7","Nd5+","Kd6","Nc4#"] }
+    ]},
+  { id:"it-nf6", side:"w", groups:["italian"], mystery:true, name:"Italian \u2014 3\u2026Nf6", eco:"C55",
+    seqs:[
+      { name:"Two Knights Defence (5\u2026Na5)", eco:"C58", desc:"4.Ng5 d5 5.exd5 Na5 \u2014 the main line; give back the pawn for the initiative.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Nf6","Ng5","d5","exd5","Na5","Bb5+","c6","dxc6","bxc6","Be2","h6","Nf3","e4","Ne5","Bd6"] },
+      { name:"Fried Liver Attack", eco:"C57", desc:"5\u2026Nxd5?! 6.Nxf7! \u2014 the classic knight sac dragging the king into the open.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Nf6","Ng5","d5","exd5","Nxd5","Nxf7","Kxf7","Qf3+","Ke6","Nc3"] },
+      { name:"Traxler Counterattack", eco:"C57", desc:"4\u2026Bc5!? \u2014 5.Bxf7+ is the sound reply; White keeps the extra pawn and a safe king.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Nf6","Ng5","Bc5","Bxf7+","Ke7","Bb3","Rf8","O-O","h6","Nf3"] },
+      { name:"Quiet Italian (4.d3)", eco:"C50", desc:"Sidestep the sharp lines with a calm Giuoco Pianissimo set-up.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Nf6","d3","Bc5","O-O","d6","c3","O-O","Re1","a6","Nbd2"] }
+    ]},
+  { id:"it-h6", side:"w", groups:["italian"], mystery:true, name:"Italian \u2014 3\u2026h6", eco:"C50",
+    seqs:[
+      { name:"Early \u2026h6 (slow waiting move)", eco:"C50", desc:"3\u2026h6 just wastes a move \u2014 seize the centre with 4.d4 and develop freely.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","h6","d4","exd4","Nxd4","Nxd4","Qxd4","d6","Nc3","Nf6","O-O","Be7"] }
+    ]},
+  { id:"it-d6", side:"w", groups:["italian"], mystery:true, name:"Italian \u2014 3\u2026d6", eco:"C50",
+    seqs:[
+      { name:"Paris Defence / Semi-Italian (3\u2026d6)", eco:"C50", desc:"Solid but passive \u2014 4.d4 gives White a free hand in the centre.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","d6","d4","exd4","Nxd4","Nf6","Nc3","Be7","O-O","O-O","Re1"] }
+    ]},
+  { id:"it-f5", side:"w", groups:["italian"], mystery:true, name:"Italian \u2014 3\u2026f5", eco:"C50",
+    seqs:[
+      { name:"Rousseau Gambit (3\u2026f5)", eco:"C50", desc:"3\u2026f5?! is the Rousseau Gambit; 4.d3! is the calm refutation that leaves Black's king loose.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","f5","d3","fxe4","dxe4","Nf6","O-O","Bc5","Nc3","d6","Bg5"] }
+    ]},
+  { id:"it-be7", side:"w", groups:["italian"], mystery:true, name:"Italian \u2014 3\u2026Be7", eco:"C50",
+    seqs:[
+      { name:"Hungarian Defence (3\u2026Be7)", eco:"C50", desc:"The passive 3\u2026Be7 \u2014 just take the centre with 4.d4.",
+        moves:["e4","e5","Nf3","Nc6","Bc4","Be7","d4","exd4","Nxd4","Nf6","Nc3","O-O","O-O","d6","Re1"] }
+    ]}
 ];
 
 /* generated (from your games) lines live here; combined via allLines() */
@@ -260,7 +289,26 @@ function chainNodes(arr){
   for(var i=0;i<nodes.length-1;i++) nodes[i].c=[nodes[i+1]];
   return nodes.length?[nodes[0]]:[];
 }
+/* Merge several full SAN sequences into one shared tree. Common prefixes are
+   shared, so divergences become branches: a branch on White's move = several
+   accepted "correct" moves; a branch on Black's move = a reply the opponent
+   picks at random. The last node of each sequence carries its reveal (name). */
+function mergeSeqs(seqs){
+  var roots=[];
+  seqs.forEach(function(s){
+    var moves=s.moves||s, level=roots, node=null;
+    for(var i=0;i<moves.length;i++){
+      var san=moves[i], found=null;
+      for(var j=0;j<level.length;j++){ if(stripSan(level[j].m)===stripSan(san)){ found=level[j]; break; } }
+      if(!found){ found={m:san,c:[]}; level.push(found); }
+      node=found; level=found.c;
+    }
+    if(node && (s.name||s.eco||s.desc)) node.end={name:s.name,eco:s.eco,desc:s.desc};
+  });
+  return roots;
+}
 function compile(l){
+  if(l.seqs){ l._tree=mergeSeqs(l.seqs); return; }
   var tree=chainNodes(l.main);
   (l.vars||[]).forEach(function(v){
     var children=tree;
@@ -346,7 +394,9 @@ let feedback={text:"",kind:""}, engineOut=null;
 let slideAnim=null, drag=null;            /* board animation + drag state */
 let boardLineId=null, lastFen=null;       /* so pieces only rebuild on a real position change */
 let moveStack=[];                         /* snapshots at each of your decision points, for Take back */
+let lastNode=null, revealInfo=null;       /* last tree node reached + the name reveal at finish */
 function stripSan(s){ return s.replace(/[+#?!]+$/,""); }
+function isNamed(l){ return !!((progress[l.id]||{}).named); }   /* mystery line solved -> name unlocked */
 
 function startLine(l,group){
   if(!l) return;
@@ -357,6 +407,7 @@ function startLine(l,group){
   selected=null; lastMove=null; lineMistake=false; busy=false; sidelineHit=false;
   feedback={text:"",kind:""}; engineOut=null;
   slideAnim=null; drag=null; moveStack=[];
+  lastNode=null; revealInfo=null;
   advanceOpponent();
   render();
 }
@@ -370,6 +421,8 @@ function advanceOpponent(){
     if(!mv){ feedback={text:"Data error in line: "+node.m,kind:"bad"}; done=true; busy=true; return; }
     lastMove={from:mv.from,to:mv.to};
     slideAnim={from:mv.from,to:mv.to};
+    playSound(mv.captured?"capture":"move");
+    lastNode=node;
     currentChildren=node.c||[];
   }
   if(!done && currentChildren.length===0) finishLine();
@@ -378,14 +431,20 @@ function finishLine(){
   done=true; busy=true;
   var clean=!lineMistake;
   scheduleResult(line.id,clean);
-  var txt= clean ? "Line complete \u2014 clean run! \u2713" : "Line complete. (counted as a miss for review)";
-  if(sidelineHit && clean) txt+=" You handled an off-book sideline.";
+  revealInfo=(lastNode&&lastNode.end)?lastNode.end:{name:line.name,eco:line.eco,desc:line.desc};
+  if(clean){ var p=progress[line.id]; if(p) p.named=true; saveProgress(); }   /* unlock the name */
+  var txt;
+  if(line.mystery){
+    txt=(clean?"Solved \u2713 ":"Completed (with a slip). ")+"That was the "+revealInfo.name+".";
+  } else {
+    txt= clean ? "Line complete \u2014 clean run! \u2713" : "Line complete. (counted as a miss for review)";
+  }
   feedback={text:txt, kind: clean?"good":"info"};
 }
 function attemptUserMove(from,to,viaDrag){
   if(busy||!userToMoveNow()) return;
   /* capture the position BEFORE this move so Take back can return here */
-  var snap={fen:game.fen(),children:currentChildren,lastMove:lastMove,
+  var snap={fen:game.fen(),children:currentChildren,lastMove:lastMove,lastNode:lastNode,
             sidelineHit:sidelineHit,lineMistake:lineMistake,stats:Object.assign({},stats)};
   var mv=game.move({from:from,to:to,promotion:"q"});
   if(!mv){ feedback={text:"That's not a legal move.",kind:"bad"}; selected=null; renderSquares(); renderSide(); return; }
@@ -398,7 +457,9 @@ function attemptUserMove(from,to,viaDrag){
   }
   moveStack.push(snap);                     /* accepted move -> this decision point is undoable */
   lastMove={from:mv.from,to:mv.to};
+  lastNode=match;
   currentChildren=match.c||[];
+  playSound(mv.captured?"capture":"move");
   stats.correct++; stats.streak++; selected=null;
   feedback={text:"Correct \u2713",kind:"good"};
   busy=true;                               /* lock input while the reply is coming */
@@ -417,9 +478,9 @@ function takeBack(){
   if(!moveStack.length || (busy && !done)) return;
   var s=moveStack.pop();
   game=new window.Chess(s.fen);
-  currentChildren=s.children; lastMove=s.lastMove;
+  currentChildren=s.children; lastMove=s.lastMove; lastNode=s.lastNode||null;
   sidelineHit=s.sidelineHit; lineMistake=s.lineMistake; stats=s.stats;
-  done=false; busy=false; selected=null; slideAnim=null; engineOut=null;
+  done=false; busy=false; selected=null; slideAnim=null; engineOut=null; revealInfo=null;
   feedback={text:"Took back your move.",kind:"info"};
   saveProgress();
   render();
@@ -773,6 +834,41 @@ function exitLine(){   /* leave the drill, back to the relevant line list */
   line=null; render();
 }
 
+/* ---------- Move / capture sound (synthesized, no asset files, offline) ----------
+   A short wood "click" for a move and a softer thud+noise for a capture. The
+   AudioContext is created lazily and resumed on the first user gesture. */
+let _actx=null;
+function audioCtx(){
+  try{ if(!_actx) _actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ _actx=null; }
+  if(_actx && _actx.state==="suspended"){ _actx.resume(); }
+  return _actx;
+}
+function playSound(kind){
+  var ac=audioCtx(); if(!ac) return;
+  var t=ac.currentTime;
+  try{
+    if(kind==="capture"){
+      var dur=0.15, sr=ac.sampleRate, buf=ac.createBuffer(1,Math.floor(sr*dur),sr), d=buf.getChannelData(0);
+      for(var i=0;i<d.length;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2); }
+      var src=ac.createBufferSource(); src.buffer=buf;
+      var nf=ac.createBiquadFilter(); nf.type="lowpass"; nf.frequency.value=1700;
+      var ng=ac.createGain(); ng.gain.value=0.18;
+      src.connect(nf); nf.connect(ng); ng.connect(ac.destination); src.start(t);
+      var o=ac.createOscillator(); o.type="sine";
+      o.frequency.setValueAtTime(190,t); o.frequency.exponentialRampToValueAtTime(72,t+0.13);
+      var og=ac.createGain();
+      og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(0.32,t+0.01); og.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+      o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t+0.18);
+    } else {
+      var o2=ac.createOscillator(); o2.type="triangle";
+      o2.frequency.setValueAtTime(430,t); o2.frequency.exponentialRampToValueAtTime(235,t+0.06);
+      var g2=ac.createGain();
+      g2.gain.setValueAtTime(0.0001,t); g2.gain.exponentialRampToValueAtTime(0.17,t+0.008); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
+      o2.connect(g2); g2.connect(ac.destination); o2.start(t); o2.stop(t+0.11);
+    }
+  }catch(e){}
+}
+
 function render(){
   var app=document.getElementById("app");
   if(!line){ app.innerHTML=renderHome(); bindHome(); boardLineId=null; lastFen=null; return; }
@@ -855,14 +951,19 @@ function renderSidePanel(){
   var sideLabel=line.side==="w"?"White":"Black";
   var turnTxt = done ? "Finished" : (userToMoveNow() ? "Your move" : "\u2026");
   var moveNo=Math.floor(game.history({verbose:false}).length/2)+1;
+  var mystery=line.mystery && !done;      /* name stays hidden while you're solving it */
+  var titleName = mystery ? "Mystery Italian line" : (revealInfo? revealInfo.name : line.name);
+  var titleEco  = mystery ? ""                      : (revealInfo? revealInfo.eco  : line.eco);
+  var titleDesc = (!mystery && revealInfo) ? revealInfo.desc : null;
   var h="";
   h+='<div class="card">';
-  h+='<div class="linename">'+line.name+'</div>';
-  h+='<div class="lineeco">'+(line.eco?"ECO "+line.eco+" \u00B7 ":"")+'You play <b style="color:var(--text)">'+sideLabel+'</b></div>';
-  if(line.preline) h+='<div class="preline">'+line.preline+'</div>';
+  h+='<div class="linename">'+titleName+'</div>';
+  h+='<div class="lineeco">'+(titleEco?"ECO "+titleEco+" \u00B7 ":"")+'You play <b style="color:var(--text)">'+sideLabel+'</b></div>';
+  if(mystery) h+='<div class="preline">Recognise the position and play White\u2019s best move \u2014 more than one good move may be accepted.</div>';
+  else if(line.preline) h+='<div class="preline">'+line.preline+'</div>';
+  else if(titleDesc) h+='<div class="preline">'+titleDesc+'</div>';
   h+='<div class="turnrow"><span class="pill"><span class="sw" style="background:'+sideColor+'"></span>'+turnTxt+'</span>';
   if(line.count) h+='<span class="pill">seen '+line.count+'\u00D7</span>';
-  if(sidelineHit) h+='<span class="pill alert">off-book line</span>';
   h+='</div>';
   h+='<div class="feedback '+feedback.kind+'">'+(feedback.text||"&nbsp;")+'</div>';
   h+='<div class="btnrow">';
@@ -935,9 +1036,11 @@ function bindSidePanel(){
 }
 
 /* ---------- Home ---------- */
-function lineRow(l){
+function lineRow(l,maskNum){
   var p=progress[l.id]||{seen:0,mistakes:0,dueAt:0};
   var sw=l.side==="w"?"#fbfbfd":"#1b1f27";
+  var masked=!!(l.mystery && !isNamed(l) && maskNum);   /* unsolved mystery line -> hide its name */
+  var nm=masked ? ("Italian line "+maskNum) : l.name;
   var badge,btxt;
   if(p.seen===0){ badge="new"; btxt="New"; }
   else if(isDue(l)){ badge="due"; btxt="Due"; }
@@ -945,11 +1048,12 @@ function lineRow(l){
   var dd=p.seen===0?"Not started":(p.seen+" rep"+(p.seen>1?"s":"")+", "+p.mistakes+" miss"+(p.mistakes===1?"":"es"));
   var h='<div class="lrow" data-line="'+l.id+'">';
   h+='<span class="side-sw" style="background:'+sw+'"></span>';
-  h+='<span class="meta"><span class="nm">'+l.name+'</span>';
-  h+='<span class="dd">'+(l.eco?l.eco+" \u00B7 ":"")+dd+'</span>';
-  if(l.desc) h+='<span class="dd2">'+l.desc+'</span>';
+  h+='<span class="meta"><span class="nm">'+nm+'</span>';
+  h+='<span class="dd">'+(!masked&&l.eco?l.eco+" \u00B7 ":"")+dd+'</span>';
+  if(masked) h+='<span class="dd2">Unsolved \u2014 name hidden until you finish it</span>';
+  else if(l.desc) h+='<span class="dd2">'+l.desc+'</span>';
   h+='</span>';
-  if(l.level) h+='<span class="lvl '+l.level+'">'+l.level+'</span>';
+  if(!masked && l.level) h+='<span class="lvl '+l.level+'">'+l.level+'</span>';
   h+='<span class="badge '+badge+'">'+btxt+'</span></div>';
   return h;
 }
@@ -980,14 +1084,10 @@ function renderRepertoireHome(){
 }
 function renderItalianHome(){
   var it=groupLines("italian");
-  var basic=it.filter(function(l){return l.level==="basic";});
-  var inter=it.filter(function(l){return l.level==="intermediate";});
   var h='<div class="card"><h2>Italian Game \u2014 1.e4 e5 2.Nf3 Nc6 3.Bc4</h2>';
-  h+='<p class="intro">Focused drilling of the Italian complex. Start with the Basic lines, then the sharper Intermediate ones. You always play White.</p>';
-  h+='<div class="grouphdr">Basic</div><div class="lines">';
-  basic.forEach(function(l){ h+=lineRow(l); });
-  h+='</div><div class="grouphdr">Intermediate</div><div class="lines">';
-  inter.forEach(function(l){ h+=lineRow(l); });
+  h+='<p class="intro">One drill per Black set-up, with the name hidden \u2014 recognise the position and play White\u2019s best. Where White has more than one good move, any of them is accepted and the game follows your choice to the end. The opening\u2019s name is revealed when you finish it. You always play White.</p>';
+  h+='<div class="lines">';
+  it.forEach(function(l,i){ h+=lineRow(l,i+1); });
   h+='</div></div>';
   h+=drillBar("italian");
   return h;
